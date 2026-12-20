@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <title>CAM DRIVE - 像素視訊體感賽車</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <!-- 3D 像素化主畫面 -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 警車追緝藍紅閃爍邊框 -->
+  <div id="police-siren-border" class="hidden"></div>
+  <!-- 無敵鑽石青藍護盾光暈 -->
+  <div id="diamond-border" class="hidden"></div>
+
+  <!-- 隱藏的攝影機串流來源 -->
+  <video id="webcam" autoplay playsinline muted></video>
+
+  <!-- 像素風格 HUD -->
+  <div id="hud">
+    <!-- 左上角：愛心血量與模式目標 -->
+    <div id="top-left-hud">
+      <div id="hearts-panel" class="pixel-box">
+        <div class="label">HP</div>
+        <div id="hearts" aria-label="生命值">
+          <span class="heart full" data-index="0">♥</span>
+          <span class="heart full" data-index="1">♥</span>
+          <span class="heart full" data-index="2">♥</span>
+        </div>
+        <span id="hud-stars-pill" class="hud-stars-pill">⭐ <strong id="hud-stars-count">0</strong></span>
+        <button id="btn-quit-race" class="pixel-btn small secondary">🚪 退出</button>
+      </div>
+      <div id="objective-pill" class="pixel-box hidden"></div>
+      <div id="diamond-hud" class="pixel-box hidden">💎 無敵：<strong id="diamond-timer-text">15.0</strong>s</div>
+    </div>
+
+    <!-- 上方中央：跑車後照鏡（即時視訊畫面） -->
+    <div id="rearview-mirror-wrapper">
+      <div class="mirror-mount"></div>
+      <div id="rearview-mirror-frame" class="pixel-box">
+        <canvas id="mirror-canvas" width="144" height="81"></canvas>
+        <div id="mirror-badges">
+          <span id="badge-hands" class="badge off">HANDS</span>
+          <span id="badge-mouth" class="badge off">MOUTH</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右上角：距離與時間 -->
+    <div id="progress-panel" class="pixel-box">
+      <div class="row">
+        <span id="dist-label" class="label">DIST</span>
+        <span id="dist-text" class="value">0.00 km</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div id="dist-bar-fill"></div>
+      </div>
+      <div class="row">
+        <span id="time-label" class="label">TIME</span>
+        <span id="time-text" class="value">00:00</span>
+      </div>
+      <div id="avg-speed-row" class="row hidden">
+        <span class="label">AVG</span>
+        <span id="avg-speed-text" class="value">360 km/h</span>
+      </div>
+    </div>
+
+    <!-- 警車追緝橫幅 -->
+    <div id="police-chase-banner" class="pixel-box hidden">
+      <div class="police-title">🚨 警車追緝中！撐住 <span id="police-timer-text">25</span>s</div>
+      <div class="police-sub" id="police-warning-text">保持時速 ≥ 420 km/h！低於 420 五秒逮捕</div>
+      <div class="progress-bar-bg">
+        <div id="police-gap-fill"></div>
+      </div>
+    </div>
+
+    <!-- 1v1 左側直線小地圖 -->
+    <div id="vs-minimap" class="pixel-box hidden">
+      <div class="minimap-label">🏁</div>
+      <div class="minimap-track">
+        <div id="minimap-me" class="minimap-dot me" title="你">●</div>
+        <div id="minimap-opp" class="minimap-dot opp" title="對手">▼</div>
+      </div>
+      <div class="minimap-label">起</div>
+    </div>
+
+    <!-- 1v1 對手進度條 -->
+    <div id="vs-hud" class="pixel-box hidden">
+      <div class="vs-row">
+        <span>🏁 你: <strong id="vs-me-dist">0.00 km</strong></span>
+        <span id="vs-opp-name">對手: <strong id="vs-opp-dist">0.00 km</strong></span>
+      </div>
+      <div class="progress-bar-bg">
+        <div id="vs-opp-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- 下方中央：數位像素儀表板 -->
+    <div id="dashboard-hud">
+      <div id="boost-panel" class="pixel-box">
+        <div class="row">
+          <span class="label">NITRO</span>
+          <span id="boost-state-text" class="value ready">READY (張大嘴)</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="boost-bar-fill" class="ready"></div>
+        </div>
+      </div>
+
+      <div id="speed-panel" class="pixel-box">
+        <span id="speed-value">360</span>
+        <span class="unit">KM/H</span>
+      </div>
+
+      <div id="status-panel" class="pixel-box">
+        <div id="brake-indicator" class="status-pill">BRAKE (露掌心)</div>
+        <div id="steer-indicator" class="status-pill">STEER: 0°</div>
+      </div>
+    </div>
+
+    <!-- 碰撞 / 提示浮動文字 -->
+    <div id="toast-banner" class="hidden"></div>
+
+    <!-- 1v1 觀戰模式提示 -->
+    <div id="spectator-banner" class="pixel-box hidden">
+      👁️ 觀戰中：你已陣亡，等待對手完成比賽或陣亡...
+    </div>
+
+    <!-- 手機觸控操作按鈕 -->
+    <div id="mobile-controls">
+      <div class="mc-group">
+        <button id="mc-left" class="mc-btn">◀</button>
+        <button id="mc-right" class="mc-btn">▶</button>
+      </div>
+      <div class="mc-group">
+        <button id="mc-brake" class="mc-btn brake">煞車</button>
+        <button id="mc-boost" class="mc-btn boost">加速</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 大廳主介面 -->
+  <div id="start-screen" class="overlay">
+    <div class="lobby-modal pixel-box">
+      <header class="lobby-header">
+        <div>
+          <h1>CAM DRIVE</h1>
+          <p class="subtitle">第一人稱像素視訊體感賽車 · 50關卡 / 無限追緝 / 30套內裝</p>
+        </div>
+        <div class="profile-bar">
+          <div class="profile-info">
+            <span class="profile-name" id="lobby-nickname">霓虹車手</span>
+            <span class="profile-km" id="lobby-total-km">總里程: 0.00 km · ⭐ 0</span>
+          </div>
+          <button id="btn-toggle-music" class="pixel-btn small secondary">🔊 音樂: 開</button>
+          <button id="btn-open-account" class="pixel-btn small secondary">👤 綁定帳號 / 改名</button>
+        </div>
+      </header>
+
+      <nav class="lobby-tabs">
+        <button class="tab-btn active" data-tab="levels">🏁 闖關模式 (50關)</button>
+        <button class="tab-btn" data-tab="endless">♾️ 無限模式 (含警車)</button>
+        <button class="tab-btn" data-tab="vs">⚔️ 1v1 對戰</button>
+        <button class="tab-btn" data-tab="garage">🚘 車庫內裝 (30套)</button>
+        <button class="tab-btn" data-tab="leaderboard">🏆 排行榜</button>
+      </nav>
+
+      <!-- Tab 1: 30 關卡 -->
+      <section id="tab-levels" class="tab-panel active">
+        <div id="levels-grid" class="levels-grid"></div>
+      </section>
+
+      <!-- Tab 2: 無限模式 -->
+      <section id="tab-endless" class="tab-panel">
+        <div class="endless-map-bar">
+          <button type="button" class="endless-map-btn active" data-map="city">🏙️ 霓虹都市</button>
+          <button type="button" class="endless-map-btn" data-map="desert">🏜️ 黃金沙漠</button>
+          <button type="button" class="endless-map-btn" data-map="snow">❄️ 極地雪原</button>
+          <button type="button" class="endless-map-btn" data-map="beach">🌴 海濱椰林</button>
+        </div>
+        <div class="endless-grid">
+          <div class="endless-card pixel-box" data-endless="oneway">
+            <div class="endless-badge">單向 4 線道</div>
+            <h3>🛣️ 無限單向模式</h3>
+            <p class="endless-desc">擁有 <strong>3 條命</strong>，車流隨距離越來越密集。小心路邊警車，時速超過 <strong>160 km/h</strong> 經過會觸發 25
+              秒警匪追逐！</p>
+            <div class="endless-best">最長行駛距離：<strong id="best-endless-oneway">0.00 km</strong></div>
+            <button class="pixel-btn primary btn-select-endless" data-mode="endless_oneway">選擇無限單向</button>
+          </div>
+          <div class="endless-card pixel-box" data-endless="twoway">
+            <div class="endless-badge warn">雙向逆行</div>
+            <h3>⚡ 無限雙向模式</h3>
+            <p class="endless-desc">左 2 線為對向來車，擁有 <strong>3 條命</strong>！在逆向車陣與警車追緝下挑戰極限生存距離，低於 200 km/h 隨時會被警察逮捕！</p>
+            <div class="endless-best">最長行駛距離：<strong id="best-endless-twoway">0.00 km</strong></div>
+            <button class="pixel-btn primary btn-select-endless" data-mode="endless_twoway">選擇無限雙向</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: 1v1 對戰 -->
+      <section id="tab-vs" class="tab-panel">
+        <div class="endless-grid">
+          <div class="endless-card pixel-box">
+            <h3>🏠 建立 1v1 房間</h3>
+            <div class="form-group">
+              <label>房間密碼 (給對手輸入)</label>
+              <input id="vs-create-code" type="text" placeholder="例如: 8888" maxlength="10" />
+            </div>
+            <div class="vs-options-row">
+              <div class="form-group">
+                <label>距離</label>
+                <select id="vs-distance">
+                  <option value="5">5 km</option>
+                  <option value="10" selected>10 km</option>
+                  <option value="15">15 km</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>車道</label>
+                <select id="vs-twoway">
+                  <option value="false">單向</option>
+                  <option value="true">雙向逆行</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>血量</label>
+                <select id="vs-hearts">
+                  <option value="1">1 命</option>
+                  <option value="2">2 命</option>
+                  <option value="3" selected>3 命</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>地圖</label>
+                <select id="vs-map">
+                  <option value="city">🏙️ 霓虹都市</option>
+                  <option value="desert">🏜️ 黃金沙漠</option>
+                  <option value="snow">❄️ 極地雪原</option>
+                  <option value="beach">🌴 海濱椰林</option>
+                </select>
+              </div>
+            </div>
+            <button id="btn-vs-create" class="pixel-btn primary">建立並等待對手</button>
+          </div>
+
+          <div class="endless-card pixel-box">
+            <h3>⚔️ 加入對手房間</h3>
+            <div class="form-group">
+              <label>輸入房間密碼</label>
+              <input id="vs-join-code" type="text" placeholder="輸入房主密碼" maxlength="10" />
+            </div>
+            <div id="vs-lobby-status" class="vs-lobby-status">尚未連線房間</div>
+            <button id="btn-vs-join" class="pixel-btn accent">加入房間並開戰</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 20 套車內內裝 -->
+      <section id="tab-garage" class="tab-panel">
+        <div class="garage-toolbar">
+          <span>點擊任一內裝即可即時預覽！</span>
+          <button id="btn-toggle-preview" class="pixel-btn small accent">👁️ 隱藏選單預覽座艙</button>
+        </div>
+        <div id="garage-grid" class="garage-grid"></div>
+      </section>
+
+      <!-- Tab 4: 排行榜 -->
+      <section id="tab-leaderboard" class="tab-panel">
+        <div class="lb-subtabs">
+          <button class="lb-tab active" data-cat="endless_oneway">無限單向最長</button>
+          <button class="lb-tab" data-cat="endless_twoway">無限雙向最長</button>
+          <button class="lb-tab" data-cat="total_km">累積總里程</button>
+          <button class="lb-tab" data-cat="fastest_10km">10公里最速</button>
+        </div>
+        <div id="leaderboard-list" class="leaderboard-list"></div>
+      </section>
+
+      <!-- 底部啟動區 -->
+      <footer class="lobby-footer">
+        <div class="selected-summary">
+          目前選擇：<strong id="selected-mode-label">第 1 關：晨曦試駕 (5 km)</strong>
+          <span id="cv-status" class="cv-status-inline">請選擇鏡頭或鍵盤啟動</span>
+        </div>
+        <div class="btn-row">
+          <button id="btn-start-webcam" class="pixel-btn primary">📷 啟動鏡頭校準</button>
+          <button id="btn-start-keyboard" class="pixel-btn secondary">⌨️ 鍵盤試玩 (A/D/空白/S)</button>
+        </div>
+      </footer>
+
+      <div id="calibration-hint" class="hidden">
+        <canvas id="calibration-preview" width="144" height="81"></canvas>
+        <div>
+          已偵測到鏡頭！請將雙手握拳舉起至畫面中：<span id="cal-hands-ok">❌ 雙手</span> ｜ <span id="cal-face-ok">❌ 臉部</span>
+          <button id="btn-force-go" class="pixel-btn accent" style="margin-left: 12px;">直接出發 (GO!)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1v1 純對戰房間準備畫面 -->
+  <div id="vs-room-screen" class="overlay hidden">
+    <div class="lobby-modal pixel-box" style="max-width: 820px;">
+      <header class="lobby-header">
+        <div>
+          <h1>⚔️ 1v1 對戰房間：<span id="vs-room-code-title">----</span></h1>
+          <p class="subtitle" id="vs-room-rules-text">距離 10 km · 單向 · 3 命</p>
+        </div>
+        <button id="btn-vs-leave" class="pixel-btn small secondary">🚪 離開房間</button>
+      </header>
+
+      <div class="vs-players-grid">
+        <div class="vs-player-card pixel-box">
+          <div class="vs-player-name" id="vs-host-label">房主：等待中...</div>
+          <div class="vs-cam-box">
+            <img id="vs-host-cam" alt="房主視訊" />
+          </div>
+          <div id="vs-host-ready-badge" class="status-pill">未準備</div>
+        </div>
+
+        <div class="vs-player-card pixel-box">
+          <div class="vs-player-name" id="vs-guest-label">對手：等待加入...</div>
+          <div class="vs-cam-box">
+            <img id="vs-guest-cam" alt="對手視訊" />
+          </div>
+          <div id="vs-guest-ready-badge" class="status-pill">未準備</div>
+        </div>
+      </div>
+
+      <div class="vs-options-row" style="margin-top: 8px;">
+        <div class="form-group">
+          <label>距離 (房主可改)</label>
+          <select id="vs-room-distance">
+            <option value="5">5 km</option>
+            <option value="10">10 km</option>
+            <option value="15">15 km</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>車道 (房主可改)</label>
+          <select id="vs-room-twoway">
+            <option value="false">單向</option>
+            <option value="true">雙向逆行</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>血量 (房主可改)</label>
+          <select id="vs-room-hearts">
+            <option value="1">1 命</option>
+            <option value="2">2 命</option>
+            <option value="3">3 命</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>地圖 (房主可改)</label>
+          <select id="vs-room-map">
+            <option value="city">🏙️ 霓虹都市</option>
+            <option value="desert">🏜️ 黃金沙漠</option>
+            <option value="snow">❄️ 極地雪原</option>
+            <option value="beach">🌴 海濱椰林</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-top: 6px;">
+        <label>我的車輛內裝</label>
+        <select id="vs-room-theme"></select>
+      </div>
+
+      <div class="btn-row" style="margin-top: 12px;">
+        <button id="btn-vs-ready" class="pixel-btn primary">✅ 準備就緒 (READY)</button>
+        <button id="btn-vs-cam" class="pixel-btn secondary">📷 開啟視訊鏡頭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 預覽座艙返回按鈕 -->
+  <button id="btn-exit-preview" class="pixel-btn primary hidden"
+    style="position:fixed; bottom:24px; right:24px; z-index:40;">🔙 返回車庫選單</button>
+
+  <!-- 帳號綁定與改名視窗 -->
+  <div id="account-modal" class="overlay hidden">
+    <div class="modal small-modal pixel-box">
+      <h2>👤 帳號綁定 / 切換</h2>
+      <p class="subtitle">輸入帳號 ID 與暱稱，即可保存進度並於排行榜顯示</p>
+      <div class="form-group">
+        <label>帳號 ID (英數字，跨電腦登入用)</label>
+        <input id="input-account-id" type="text" placeholder="例如: racer_alex" maxlength="24" />
+      </div>
+      <div class="form-group">
+        <label>玩家暱稱 (顯示於排行榜)</label>
+        <input id="input-nickname" type="text" placeholder="例如: 秋名山車神" maxlength="16" />
+      </div>
+      <div class="form-group">
+        <label>簡易密碼 PIN (選填，保護帳號)</label>
+        <input id="input-pin" type="password" placeholder="4~12 碼" maxlength="12" />
+      </div>
+      <div id="account-msg" class="form-msg"></div>
+      <div class="btn-row">
+        <button id="btn-save-account" class="pixel-btn primary">確認綁定 / 登入</button>
+        <button id="btn-close-account" class="pixel-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 雲端資料庫設定視窗 -->
+  <div id="cloud-modal" class="overlay hidden">
+    <div class="modal small-modal pixel-box">
+      <h2>☁️ 跨電腦雲端同步設定</h2>
+      <p class="subtitle">填入免費 Supabase 專案的 URL 與 Anon Key（並執行專案內 supabase_schema.sql），即可跨電腦同步帳號與全球排行榜！未填寫時自動使用本機紀錄。</p>
+      <div class="form-group">
+        <label>Supabase Project URL</label>
+        <input id="input-supa-url" type="text" placeholder="https://xxxx.supabase.co" />
+      </div>
+      <div class="form-group">
+        <label>Supabase Anon Key</label>
+        <input id="input-supa-key" type="text" placeholder="eyJhbGci..." />
+      </div>
+      <div class="btn-row">
+        <button id="btn-save-cloud" class="pixel-btn primary">儲存並同步</button>
+        <button id="btn-close-cloud" class="pixel-btn secondary">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 倒數計時遮罩 -->
+  <div id="countdown-overlay" class="overlay hidden">
+    <div id="countdown-text">3</div>
+  </div>
+
+  <!-- 結算畫面 -->
+  <div id="result-screen" class="overlay hidden">
+    <div class="modal pixel-box">
+      <h1 id="result-title">FINISH!</h1>
+      <p id="result-subtitle" class="subtitle"></p>
+      <div class="stats-box">
+        <div><span>行駛距離</span><strong id="stat-dist">0.00 km</strong></div>
+        <div><span>行駛時間</span><strong id="stat-time">00:00</strong></div>
+        <div><span>最高時速</span><strong id="stat-max-speed">0 km/h</strong></div>
+        <div><span>平均時速</span><strong id="stat-avg-speed">0 km/h</strong></div>
+      </div>
+      <div id="next-level-preview" class="next-level-preview hidden"></div>
+      <div class="btn-row">
+        <button id="btn-restart" class="pixel-btn primary">🔄 再玩一次</button>
+        <button id="btn-next-level" class="pixel-btn accent hidden">➡️ 下一關</button>
+        <button id="btn-back-vs-room" class="pixel-btn primary hidden">🔙 返回對戰房間</button>
+        <button id="btn-back-lobby" class="pixel-btn secondary">🏠 返回大廳</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => { });
+    }
+  </script>
+</body>
+
+</html>

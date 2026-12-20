@@ -1,0 +1,1364 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #070514;
+  color: #f4f6ff;
+  font-family: "Courier New", Consolas, monospace;
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#webcam {
+  display: none;
+}
+
+.pixel-box {
+  background: rgba(10, 8, 28, 0.86);
+  border: 3px solid #35e8ff;
+  box-shadow: 0 0 0 3px #070514, 0 0 14px rgba(53, 232, 255, 0.35);
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* 左上角愛心血量與關卡目標 */
+#top-left-hud {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#hearts-panel {
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-color: #ff477e;
+}
+
+#objective-pill {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #ffe066;
+  border-color: #ff9f1c;
+  max-width: 260px;
+}
+
+#hearts-panel .label {
+  font-size: 14px;
+  font-weight: bold;
+  color: #ff85a9;
+}
+
+#hearts {
+  display: flex;
+  gap: 6px;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.heart.full {
+  color: #ff2e63;
+  text-shadow: 0 0 8px #ff2e63;
+}
+
+.heart.empty {
+  color: #3b2838;
+  text-shadow: none;
+}
+
+/* 上方中央：後照鏡視訊 */
+#rearview-mirror-wrapper {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mirror-mount {
+  width: 24px;
+  height: 10px;
+  background: #1a1830;
+  border-left: 3px solid #35e8ff;
+  border-right: 3px solid #35e8ff;
+}
+
+#rearview-mirror-frame {
+  position: relative;
+  padding: 4px;
+  border-color: #7c6bff;
+  background: #09071a;
+}
+
+#mirror-canvas {
+  width: 224px;
+  height: 126px;
+  display: block;
+  background: #120f2b;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#mirror-badges {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.badge {
+  padding: 2px 5px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid #555;
+}
+
+.badge.on {
+  color: #39ff9c;
+  border-color: #39ff9c;
+}
+
+.badge.off {
+  color: #ff6b8b;
+  border-color: #ff6b8b;
+}
+
+/* 右上角距離與時間 */
+#progress-panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 220px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#progress-panel .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+#progress-panel .label {
+  color: #8eeeff;
+}
+
+#progress-panel .value {
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.progress-bar-bg {
+  width: 100%;
+  height: 10px;
+  background: #161332;
+  border: 2px solid #2b2659;
+}
+
+#dist-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #35e8ff, #ff3cac);
+}
+
+/* 下方中央儀表板 */
+#dashboard-hud {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+#boost-panel {
+  width: 220px;
+  padding: 8px 12px;
+  border-color: #ff3cac;
+}
+
+#boost-panel .row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+#boost-state-text.ready {
+  color: #39ff9c;
+}
+
+#boost-state-text.active {
+  color: #ff3cac;
+}
+
+#boost-state-text.cooldown {
+  color: #ffb74d;
+}
+
+#boost-bar-fill {
+  width: 100%;
+  height: 10px;
+  background: #39ff9c;
+  transition: width 0.08s linear;
+}
+
+#boost-bar-fill.active {
+  background: #ff3cac;
+}
+
+#boost-bar-fill.cooldown {
+  background: #ffb74d;
+}
+
+#speed-panel {
+  padding: 8px 18px;
+  text-align: center;
+  min-width: 145px;
+}
+
+#speed-value {
+  font-size: 34px;
+  font-weight: bold;
+  color: #35e8ff;
+  text-shadow: 0 0 10px rgba(53, 232, 255, 0.7);
+}
+
+#speed-panel .unit {
+  display: block;
+  font-size: 11px;
+  color: #9bb8ff;
+}
+
+#status-panel {
+  width: 180px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.status-pill {
+  font-size: 12px;
+  padding: 3px 6px;
+  background: #13102b;
+  border: 1px solid #322c66;
+  color: #8f96c9;
+  text-align: center;
+}
+
+.status-pill.braking {
+  background: #521320;
+  border-color: #ff477e;
+  color: #ffd1dc;
+  font-weight: bold;
+}
+
+#toast-banner {
+  position: absolute;
+  top: 138px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  font-size: 14px;
+  font-weight: bold;
+  background: rgba(255, 46, 99, 0.92);
+  border: 2px solid #fff;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+  max-width: 90vw;
+  text-align: center;
+  z-index: 18;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 覆蓋層 */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 3, 18, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal {
+  max-width: 680px;
+  width: 100%;
+  padding: 26px;
+  text-align: center;
+}
+
+.modal h1 {
+  font-size: 30px;
+  color: #35e8ff;
+  text-shadow: 3px 3px 0 #ff3cac;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  color: #c5c9ff;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+
+.rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.rule-card {
+  padding: 10px 12px;
+  background: #110d2c;
+  border: 2px solid #2b245c;
+}
+
+.rule-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #ff85d0;
+  margin-bottom: 4px;
+}
+
+.rule-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #d6dbff;
+}
+
+.cv-status {
+  font-size: 13px;
+  color: #ffe066;
+  margin-bottom: 14px;
+}
+
+.btn-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pixel-btn {
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  border: 3px solid #fff;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.pixel-btn.primary {
+  background: #ff2e63;
+  box-shadow: 0 4px 0 #8a0f32;
+}
+
+.pixel-btn.secondary {
+  background: #2744a6;
+  box-shadow: 0 4px 0 #132159;
+}
+
+.pixel-btn.accent {
+  background: #00b894;
+  box-shadow: 0 4px 0 #006652;
+}
+
+.pixel-btn:active {
+  transform: translateY(2px);
+}
+
+#calibration-hint {
+  margin-top: 14px;
+  padding: 10px;
+  background: #0e1a2b;
+  border: 2px solid #35e8ff;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#calibration-preview {
+  width: 144px;
+  height: 81px;
+  border: 2px solid #7c6bff;
+  background: #09071a;
+  image-rendering: pixelated;
+}
+
+#countdown-text {
+  font-size: 96px;
+  font-weight: bold;
+  color: #ffe066;
+  text-shadow: 6px 6px 0 #ff2e63;
+}
+
+.stats-box {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.stats-box>div {
+  background: #120e30;
+  border: 2px solid #342c73;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stats-box span {
+  font-size: 12px;
+  color: #9ba3d9;
+}
+
+.stats-box strong {
+  font-size: 20px;
+  color: #35e8ff;
+}
+
+/* 警車追緝藍紅閃爍邊框與橫幅 */
+#police-siren-border {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  animation: policeFlash 0.32s infinite alternate;
+}
+
+#diamond-border {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  box-shadow: inset 0 0 42px rgba(0, 245, 212, 0.72), inset 0 0 14px rgba(56, 189, 248, 0.9);
+  border: 4px solid rgba(0, 245, 212, 0.85);
+}
+
+#diamond-hud {
+  padding: 5px 10px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #7dd3fc;
+  border-color: #00f5d4;
+  background: rgba(6, 26, 38, 0.9);
+  max-width: 220px;
+}
+
+#diamond-hud.expiring {
+  animation: diamondBlink 0.28s infinite alternate;
+}
+
+@keyframes diamondBlink {
+  0% {
+    border-color: #00f5d4;
+    color: #7dd3fc;
+  }
+
+  100% {
+    border-color: #ffe066;
+    color: #ffe066;
+    background: rgba(60, 20, 10, 0.9);
+  }
+}
+
+@keyframes policeFlash {
+  0% {
+    box-shadow: inset 0 0 60px rgba(41, 121, 255, 0.85), inset 0 0 18px rgba(41, 121, 255, 0.95);
+    border: 6px solid rgba(41, 121, 255, 0.85);
+  }
+
+  100% {
+    box-shadow: inset 0 0 60px rgba(255, 30, 66, 0.85), inset 0 0 18px rgba(255, 30, 66, 0.95);
+    border: 6px solid rgba(255, 30, 66, 0.85);
+  }
+}
+
+#police-chase-banner {
+  position: absolute;
+  top: 132px;
+  right: 16px;
+  width: 250px;
+  padding: 6px 10px;
+  text-align: center;
+  border-color: #ff1e42;
+  background: rgba(15, 6, 26, 0.92);
+}
+
+.police-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffeb3b;
+  margin-bottom: 3px;
+}
+
+.police-sub {
+  font-size: 12px;
+  color: #ffd1dc;
+  margin-bottom: 6px;
+}
+
+#police-gap-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff1e42, #2979ff);
+  transition: width 0.1s linear;
+}
+
+/* 大廳介面 */
+.lobby-modal {
+  max-width: 980px;
+  width: 100%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px;
+  gap: 12px;
+}
+
+.lobby-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 2px solid #2b245c;
+  padding-bottom: 10px;
+}
+
+.lobby-header h1 {
+  font-size: 26px;
+  color: #35e8ff;
+  text-shadow: 3px 3px 0 #ff3cac;
+}
+
+.lobby-header .subtitle {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+.profile-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 12px;
+}
+
+.profile-name {
+  font-weight: bold;
+  color: #ffe066;
+  font-size: 14px;
+}
+
+.profile-km {
+  color: #8eeeff;
+}
+
+.pixel-btn.small {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.lobby-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  flex: 1;
+  min-width: 140px;
+  padding: 9px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  background: #13102b;
+  color: #9ba3d9;
+  border: 2px solid #2b2659;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: #2744a6;
+  color: #ffffff;
+  border-color: #35e8ff;
+}
+
+.tab-panel {
+  display: none;
+  flex: 1;
+  min-height: 280px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+/* 30 關卡網格 */
+.levels-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 10px;
+}
+
+.level-card {
+  background: #110d2c;
+  border: 2px solid #2d2666;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.1s;
+}
+
+.level-card:hover:not(.locked) {
+  border-color: #35e8ff;
+}
+
+.level-card.selected {
+  border-color: #ff3cac;
+  background: #22133d;
+  box-shadow: 0 0 10px rgba(255, 60, 172, 0.4);
+}
+
+.level-card.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.level-card .lv-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: bold;
+  color: #35e8ff;
+}
+
+.level-card .lv-name {
+  font-size: 14px;
+  font-weight: bold;
+  color: #fff;
+}
+
+.level-card .lv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lv-tag {
+  font-size: 10px;
+  padding: 2px 4px;
+  background: #1d1845;
+  border: 1px solid #453c8c;
+  color: #d6dbff;
+}
+
+.lv-tag.warn {
+  border-color: #ff477e;
+  color: #ff85a9;
+}
+
+.level-card .lv-desc {
+  font-size: 11px;
+  color: #b4bce8;
+  line-height: 1.35;
+}
+
+/* 無限模式 */
+.endless-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.endless-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.endless-card.selected {
+  border-color: #ff3cac;
+  box-shadow: 0 0 16px rgba(255, 60, 172, 0.45);
+}
+
+.endless-badge {
+  align-self: flex-start;
+  font-size: 11px;
+  padding: 3px 8px;
+  background: #143642;
+  border: 1px solid #35e8ff;
+  color: #35e8ff;
+}
+
+.endless-badge.warn {
+  background: #421426;
+  border-color: #ff477e;
+  color: #ff85a9;
+}
+
+.endless-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #d6dbff;
+}
+
+.endless-best {
+  font-size: 14px;
+  color: #ffe066;
+}
+
+/* 車庫 20 套內裝 */
+.garage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.theme-card {
+  background: #110d2c;
+  border: 2px solid #2d2666;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.theme-card.equipped {
+  border-color: #39ff9c;
+  background: #0d2622;
+}
+
+.theme-card.locked {
+  opacity: 0.55;
+}
+
+.theme-swatches {
+  display: flex;
+  gap: 4px;
+  height: 14px;
+}
+
+.swatch {
+  flex: 1;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.theme-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #fff;
+}
+
+.theme-desc {
+  font-size: 11px;
+  color: #b4bce8;
+  line-height: 1.3;
+  flex: 1;
+}
+
+.theme-req {
+  font-size: 11px;
+  color: #ffe066;
+}
+
+/* 排行榜 */
+.lb-subtabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.lb-tab {
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  background: #13102b;
+  color: #9ba3d9;
+  border: 1px solid #322c66;
+  cursor: pointer;
+}
+
+.lb-tab.active {
+  background: #ff2e63;
+  color: #fff;
+  border-color: #fff;
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  padding: 8px 12px;
+  background: #110d2c;
+  border: 1px solid #2d2666;
+  font-size: 13px;
+}
+
+.lb-row.me {
+  border-color: #39ff9c;
+  background: #112922;
+}
+
+.lb-rank {
+  font-weight: bold;
+  color: #ffe066;
+}
+
+.lb-val {
+  font-weight: bold;
+  color: #35e8ff;
+}
+
+/* 大廳底部 */
+.lobby-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-top: 2px solid #2b245c;
+  padding-top: 10px;
+}
+
+.selected-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  color: #c5c9ff;
+}
+
+.selected-summary strong {
+  color: #ffe066;
+}
+
+.cv-status-inline {
+  font-size: 12px;
+  color: #8eeeff;
+}
+
+/* 彈窗表單 */
+.small-modal {
+  max-width: 440px;
+  text-align: left;
+}
+
+.small-modal h2 {
+  color: #35e8ff;
+  margin-bottom: 6px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  font-size: 12px;
+  color: #8eeeff;
+}
+
+.form-group input {
+  padding: 8px 10px;
+  background: #0c0921;
+  border: 2px solid #35e8ff;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.form-msg {
+  min-height: 18px;
+  font-size: 13px;
+  color: #ff85a9;
+  margin-bottom: 8px;
+}
+
+/* 字體放大優化 */
+#progress-panel {
+  width: 250px;
+}
+
+#progress-panel .row {
+  font-size: 17px;
+}
+
+#objective-pill {
+  font-size: 14px;
+  max-width: 320px;
+}
+
+#speed-value {
+  font-size: 42px;
+}
+
+#speed-panel .unit {
+  font-size: 13px;
+}
+
+.status-pill {
+  font-size: 14px;
+  padding: 4px 8px;
+}
+
+.pixel-btn {
+  font-size: 16px;
+}
+
+.tab-btn {
+  font-size: 15px;
+}
+
+.level-card .lv-name {
+  font-size: 16px;
+}
+
+.level-card .lv-desc {
+  font-size: 13px;
+}
+
+.endless-desc {
+  font-size: 15px;
+}
+
+.theme-title {
+  font-size: 15px;
+}
+
+.theme-desc {
+  font-size: 13px;
+}
+
+/* 1v1 對戰 HUD 與選單 */
+#vs-hud {
+  position: absolute;
+  top: 150px;
+  left: 16px;
+  width: 280px;
+  padding: 8px 12px;
+  border-color: #39ff9c;
+}
+
+.vs-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  margin-bottom: 6px;
+  color: #e2e8f0;
+}
+
+#vs-opp-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: #39ff9c;
+}
+
+.vs-options-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.vs-options-row select {
+  padding: 6px;
+  background: #0c0921;
+  border: 2px solid #35e8ff;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.vs-lobby-status {
+  padding: 10px;
+  background: #120e30;
+  border: 1px solid #35e8ff;
+  font-size: 14px;
+  color: #ffe066;
+}
+
+.garage-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: #8eeeff;
+}
+
+.next-level-preview {
+  margin: 12px 0;
+  padding: 12px;
+  background: #102038;
+  border: 2px solid #00b894;
+  text-align: left;
+  font-size: 14px;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.vs-players-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.vs-player-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.vs-player-name {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffe066;
+}
+
+.vs-cam-box {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #09071a;
+  border: 2px solid #35e8ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.vs-cam-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.status-pill.ready-ok {
+  background: #0d3b2e;
+  border-color: #39ff9c;
+  color: #39ff9c;
+  font-weight: bold;
+}
+
+#spectator-banner {
+  position: absolute;
+  top: 142px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffe066;
+  border-color: #ffe066;
+  background: rgba(15, 10, 35, 0.88);
+  white-space: nowrap;
+}
+
+#btn-quit-race {
+  pointer-events: auto;
+  margin-left: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* 1v1 左側直線小地圖 */
+#vs-minimap {
+  position: absolute;
+  left: 14px;
+  top: 168px;
+  bottom: 120px;
+  width: 44px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-color: #39ff9c;
+  background: rgba(10, 8, 28, 0.85);
+}
+
+.minimap-label {
+  font-size: 12px;
+  color: #8eeeff;
+}
+
+.minimap-track {
+  position: relative;
+  flex: 1;
+  width: 8px;
+  margin: 6px 0;
+  background: #1f1b42;
+  border: 1px solid #4c4680;
+  border-radius: 4px;
+}
+
+.minimap-dot {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  font-size: 16px;
+  line-height: 1;
+  font-weight: bold;
+  transition: bottom 0.08s linear;
+}
+
+.minimap-dot.me {
+  color: #35e8ff;
+  text-shadow: 0 0 6px #35e8ff;
+  z-index: 2;
+}
+
+.minimap-dot.opp {
+  color: #39ff14;
+  text-shadow: 0 0 6px #39ff14;
+  z-index: 1;
+}
+
+/* 手機觸控操作按鈕 */
+#mobile-controls {
+  display: none;
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.mc-group {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.mc-btn {
+  width: 82px;
+  height: 82px;
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(18, 16, 46, 0.78);
+  border: 3px solid #35e8ff;
+  border-radius: 12px;
+  touch-action: none;
+}
+
+.mc-btn.brake {
+  border-color: #ff477e;
+  font-size: 18px;
+}
+
+.mc-btn.boost {
+  border-color: #39ff9c;
+  font-size: 18px;
+}
+
+.mc-btn:active {
+  background: rgba(53, 232, 255, 0.45);
+  transform: scale(0.95);
+}
+
+@media (max-width: 900px),
+(pointer: coarse) {
+  #mobile-controls {
+    display: flex;
+  }
+
+  #dashboard-hud {
+    bottom: 6px;
+    transform: translateX(-50%) scale(0.66);
+    transform-origin: bottom center;
+  }
+
+  #mirror-canvas {
+    width: 140px;
+    height: 79px;
+  }
+
+  #progress-panel {
+    width: 175px;
+    padding: 6px 10px;
+  }
+
+  #progress-panel .row {
+    font-size: 15px;
+  }
+
+  #hearts {
+    font-size: 22px;
+  }
+
+  #toast-banner {
+    top: 96px;
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+
+  #police-chase-banner {
+    top: 96px;
+    width: 205px;
+    padding: 4px 8px;
+  }
+
+  .police-title {
+    font-size: 13px;
+  }
+
+  .police-sub {
+    font-size: 10px;
+  }
+
+  #vs-minimap {
+    top: 120px;
+    bottom: 108px;
+    width: 38px;
+  }
+
+  .lobby-modal {
+    padding: 10px 14px;
+    max-height: 94vh;
+    overflow-y: auto;
+    gap: 8px;
+  }
+
+  .tab-panel {
+    max-height: 34vh;
+    min-height: 110px;
+  }
+
+  .lobby-header h1 {
+    font-size: 22px;
+  }
+
+  .vs-players-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .vs-player-card {
+    padding: 6px;
+    gap: 4px;
+  }
+
+  .vs-cam-box {
+    max-height: 110px;
+  }
+}
+
+/* 無限模式地圖選擇大按鈕 */
+.endless-map-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.endless-map-btn {
+  padding: 10px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  color: #c5c9ff;
+  background: #13102b;
+  border: 2px solid #322c66;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.endless-map-btn:hover {
+  border-color: #35e8ff;
+}
+
+.endless-map-btn.active {
+  color: #ffffff;
+  background: #2744a6;
+  border-color: #35e8ff;
+  box-shadow: 0 0 12px rgba(53, 232, 255, 0.45);
+}
+
+.endless-map-btn:active {
+  transform: translateY(2px);
+}
+
+.pixel-select {
+  padding: 6px 10px;
+  background: #0c0921;
+  border: 2px solid #35e8ff;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+}
